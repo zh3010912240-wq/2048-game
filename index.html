@@ -1,0 +1,518 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 48px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .score-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        .score-box {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            text-align: center;
+            flex: 1;
+        }
+        .score-box h3 { font-size: 14px; margin-bottom: 5px; opacity: 0.9; }
+        .score-box p { font-size: 24px; font-weight: bold; }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            background: #bbada0;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(238, 228, 218, 0.35);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            font-weight: bold;
+            color: #776e65;
+            transition: all 0.15s ease;
+        }
+        .cell[data-value="2"] { background: #eee4da; }
+        .cell[data-value="4"] { background: #ede0c8; }
+        .cell[data-value="8"] { background: #f2b179; color: #f9f6f2; }
+        .cell[data-value="16"] { background: #f59563; color: #f9f6f2; }
+        .cell[data-value="32"] { background: #f67c5f; color: #f9f6f2; }
+        .cell[data-value="64"] { background: #f65e3b; color: #f9f6f2; }
+        .cell[data-value="128"] { background: #edcf72; color: #f9f6f2; font-size: 28px; }
+        .cell[data-value="256"] { background: #edcc61; color: #f9f6f2; font-size: 28px; }
+        .cell[data-value="512"] { background: #edc850; color: #f9f6f2; font-size: 28px; }
+        .cell[data-value="1024"] { background: #edc53f; color: #f9f6f2; font-size: 24px; }
+        .cell[data-value="2048"] { background: #edc22e; color: #f9f6f2; font-size: 24px; }
+        .cell[data-value="4096"] { background: #ffd700; color: #333; font-size: 24px; }
+        .cell[data-value="8192"] { background: #ff6b6b; color: #fff; font-size: 24px; }
+        .cell.empty { background: rgba(238, 228, 218, 0.15); }
+        .cell.new-tile { animation: appear 0.2s ease; }
+        .cell.merged { animation: pop 0.3s ease; }
+        @keyframes appear {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        .controls { display: flex; justify-content: space-between; align-items: center; }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .btn:active { transform: translateY(0); }
+        .instructions {
+            text-align: center;
+            color: #666;
+            margin-top: 15px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .game-over-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .game-over-overlay.show { display: flex; }
+        .game-over-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .game-over-box h2 { font-size: 36px; color: #333; margin-bottom: 10px; }
+        .game-over-box p { font-size: 18px; color: #666; margin-bottom: 20px; }
+        .win-message { color: #f67c5f; }
+        .sound-toggle {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .sound-toggle:hover {
+            background: #5568d3;
+        }
+        .sound-toggle.muted {
+            background: #ccc;
+        }
+        @media (max-width: 520px) {
+            .container { padding: 20px; }
+            h1 { font-size: 36px; }
+            .cell { font-size: 24px; }
+            .cell[data-value="128"], .cell[data-value="256"], .cell[data-value="512"] { font-size: 22px; }
+            .cell[data-value="1024"], .cell[data-value="2048"], .cell[data-value="4096"], .cell[data-value="8192"] { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>2048</h1>
+        <div class="score-container">
+            <div class="score-box">
+                <h3>分数</h3>
+                <p id="score">0</p>
+            </div>
+            <div class="score-box">
+                <h3>最高分</h3>
+                <p id="best-score">0</p>
+            </div>
+        </div>
+        <div class="game-board" id="game-board"></div>
+        <div class="controls">
+            <button class="btn" id="new-game-btn">新游戏</button>
+            <button class="btn" id="undo-btn">撤销</button>
+            <button class="sound-toggle" id="sound-toggle">🔊 音效</button>
+        </div>
+        <div class="instructions">
+            使用方向键或WASD移动方块<br>
+            相同数字的方块碰撞时会合并！<br>
+            达到2048后仍可继续挑战更高分数！
+        </div>
+    </div>
+    <div class="game-over-overlay" id="game-over-overlay">
+        <div class="game-over-box">
+            <h2 id="game-over-title">游戏结束！</h2>
+            <p id="game-over-message">最终分数: 0</p>
+            <button class="btn" id="restart-btn">再来一局</button>
+        </div>
+    </div>
+    <script>
+        class Game2048 {
+            constructor() {
+                this.board = [];
+                this.score = 0;
+                this.bestScore = parseInt(localStorage.getItem('2048-best')) || 0;
+                this.previousState = null;
+                this.gameOver = false;
+                this.won = false;
+                this.soundEnabled = true;
+                this.audioContext = null;
+                this.init();
+            }
+            initAudio() {
+                if (!this.audioContext) {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playMergeSound(value) {
+                if (!this.soundEnabled) return;
+                this.initAudio();
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                const baseFreq = 200 + Math.log2(value) * 50;
+                oscillator.frequency.setValueAtTime(baseFreq, this.audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, this.audioContext.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, this.audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
+                oscillator.type = 'sine';
+                oscillator.start(this.audioContext.currentTime);
+                oscillator.stop(this.audioContext.currentTime + 0.2);
+            }
+            playMoveSound() {
+                if (!this.soundEnabled) return;
+                this.initAudio();
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                oscillator.frequency.setValueAtTime(150, this.audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.1, this.audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.05);
+                oscillator.type = 'sine';
+                oscillator.start(this.audioContext.currentTime);
+                oscillator.stop(this.audioContext.currentTime + 0.05);
+            }
+            playNewTileSound() {
+                if (!this.soundEnabled) return;
+                this.initAudio();
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                oscillator.frequency.setValueAtTime(800, this.audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.1, this.audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
+                oscillator.type = 'sine';
+                oscillator.start(this.audioContext.currentTime);
+                oscillator.stop(this.audioContext.currentTime + 0.1);
+            }
+            toggleSound() {
+                this.soundEnabled = !this.soundEnabled;
+                const btn = document.getElementById('sound-toggle');
+                if (this.soundEnabled) {
+                    btn.textContent = '🔊 音效';
+                    btn.classList.remove('muted');
+                } else {
+                    btn.textContent = '🔇 静音';
+                    btn.classList.add('muted');
+                }
+            }
+            init() {
+                this.createBoard();
+                this.addNewTile();
+                this.addNewTile();
+                this.render();
+                this.setupEventListeners();
+                this.updateScore();
+            }
+            createBoard() {
+                this.board = Array(4).fill(null).map(() => Array(4).fill(0));
+            }
+            addNewTile() {
+                const emptyCells = [];
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (this.board[row][col] === 0) {
+                            emptyCells.push({ row, col });
+                        }
+                    }
+                }
+                if (emptyCells.length > 0) {
+                    const { row, col } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                    this.board[row][col] = Math.random() < 0.9 ? 2 : 4;
+                    return { row, col };
+                }
+                return null;
+            }
+            render(newTile = null, mergedCells = []) {
+                const gameBoard = document.getElementById('game-board');
+                gameBoard.innerHTML = '';
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        const value = this.board[row][col];
+                        cell.setAttribute('data-value', value);
+                        if (value === 0) {
+                            cell.classList.add('empty');
+                        } else {
+                            cell.textContent = value;
+                        }
+                        if (newTile && newTile.row === row && newTile.col === col) {
+                            cell.classList.add('new-tile');
+                        }
+                        if (mergedCells.some(c => c.row === row && c.col === col)) {
+                            cell.classList.add('merged');
+                        }
+                        gameBoard.appendChild(cell);
+                    }
+                }
+            }
+            move(direction) {
+                if (this.gameOver) return false;
+                this.savePreviousState();
+                let moved = false;
+                const mergedCells = [];
+                const rotatedBoard = this.rotateBoard(direction);
+                const newBoard = [];
+                for (let row = 0; row < 4; row++) {
+                    const newRow = this.slideAndMerge([...rotatedBoard[row]], mergedCells);
+                    newBoard.push(newRow);
+                    for (let col = 0; col < 4; col++) {
+                        if (rotatedBoard[row][col] !== newRow[col]) moved = true;
+                    }
+                }
+                const finalBoard = this.unrotateBoard(newBoard, direction);
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (this.board[row][col] !== finalBoard[row][col]) moved = true;
+                        this.board[row][col] = finalBoard[row][col];
+                    }
+                }
+                if (moved) {
+                    this.playMoveSound();
+                    const newTile = this.addNewTile();
+                    this.render(newTile, mergedCells);
+                    this.playNewTileSound();
+                    this.updateScore();
+                    if (mergedCells.length > 0) {
+                        const maxValue = Math.max(...this.board.flat());
+                        this.playMergeSound(maxValue);
+                    }
+                    if (!this.won && this.checkWin()) {
+                        this.won = true;
+                        setTimeout(() => this.showGameOver(true), 300);
+                    } else if (this.checkGameOver()) {
+                        this.gameOver = true;
+                        setTimeout(() => this.showGameOver(false), 300);
+                    }
+                }
+                return moved;
+            }
+            rotateBoard(direction) {
+                switch(direction) {
+                    case 'left': return this.board.map(row => [...row]);
+                    case 'right': return this.board.map(row => [...row].reverse());
+                    case 'up': return this.transpose(this.board);
+                    case 'down': return this.transpose(this.board).map(row => row.reverse());
+                }
+            }
+            unrotateBoard(board, direction) {
+                switch(direction) {
+                    case 'left': return board;
+                    case 'right': return board.map(row => row.reverse());
+                    case 'up': return this.transpose(board);
+                    case 'down': return this.transpose(board.map(row => row.reverse()));
+                }
+            }
+            transpose(matrix) {
+                return matrix[0].map((_, colIndex) => matrix.map(row => row[colIndex]));
+            }
+            slideAndMerge(row, mergedCells) {
+                let filtered = row.filter(val => val !== 0);
+                const newRow = [];
+                let startCol = 0;
+                for (let i = 0; i < filtered.length; i++) {
+                    if (i < filtered.length - 1 && filtered[i] === filtered[i + 1]) {
+                        const merged = filtered[i] * 2;
+                        newRow.push(merged);
+                        this.score += merged;
+                        mergedCells.push({ row: 0, col: newRow.length - 1 + startCol });
+                        i++;
+                    } else {
+                        newRow.push(filtered[i]);
+                    }
+                }
+                while (newRow.length < 4) newRow.push(0);
+                return newRow;
+            }
+            checkWin() {
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (this.board[row][col] === 2048) return true;
+                    }
+                }
+                return false;
+            }
+            checkGameOver() {
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (this.board[row][col] === 0) return false;
+                        if (col < 3 && this.board[row][col] === this.board[row][col + 1]) return false;
+                        if (row < 3 && this.board[row][col] === this.board[row + 1][col]) return false;
+                    }
+                }
+                return true;
+            }
+            savePreviousState() {
+                this.previousState = {
+                    board: this.board.map(row => [...row]),
+                    score: this.score
+                };
+            }
+            undo() {
+                if (this.previousState && !this.gameOver) {
+                    this.board = this.previousState.board;
+                    this.score = this.previousState.score;
+                    this.previousState = null;
+                    this.render();
+                    this.updateScore();
+                    return true;
+                }
+                return false;
+            }
+            updateScore() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('best-score').textContent = this.bestScore;
+                if (this.score > this.bestScore) {
+                    this.bestScore = this.score;
+                    localStorage.setItem('2048-best', this.bestScore);
+                }
+            }
+            showGameOver(isWin) {
+                const overlay = document.getElementById('game-over-overlay');
+                const title = document.getElementById('game-over-title');
+                const message = document.getElementById('game-over-message');
+                if (isWin) {
+                    title.textContent = '恭喜达到2048！';
+                    title.className = 'win-message';
+                    message.textContent = '你可以继续挑战更高的分数！最终分数: ' + this.score;
+                } else {
+                    title.textContent = '游戏结束！';
+                    title.className = '';
+                    message.textContent = '最终分数: ' + this.score;
+                }
+                overlay.classList.add('show');
+            }
+            hideGameOver() {
+                document.getElementById('game-over-overlay').classList.remove('show');
+            }
+            newGame() {
+                this.board = [];
+                this.score = 0;
+                this.previousState = null;
+                this.gameOver = false;
+                this.won = false;
+                this.hideGameOver();
+                this.createBoard();
+                this.addNewTile();
+                this.addNewTile();
+                this.render();
+                this.updateScore();
+            }
+            setupEventListeners() {
+                document.addEventListener('keydown', (e) => {
+                    const keyMap = {
+                        'ArrowUp': 'up', 'ArrowDown': 'down',
+                        'ArrowLeft': 'left', 'ArrowRight': 'right',
+                        'w': 'up', 's': 'down',
+                        'a': 'left', 'd': 'right'
+                    };
+                    const direction = keyMap[e.key];
+                    if (direction) {
+                        e.preventDefault();
+                        this.move(direction);
+                    }
+                });
+                document.getElementById('new-game-btn').addEventListener('click', () => this.newGame());
+                document.getElementById('restart-btn').addEventListener('click', () => this.newGame());
+                document.getElementById('undo-btn').addEventListener('click', () => this.undo());
+                document.getElementById('sound-toggle').addEventListener('click', () => this.toggleSound());
+                let touchStartX, touchStartY;
+                document.addEventListener('touchstart', (e) => {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                });
+                document.addEventListener('touchend', (e) => {
+                    if (!touchStartX || !touchStartY) return;
+                    const dx = e.changedTouches[0].clientX - touchStartX;
+                    const dy = e.changedTouches[0].clientY - touchStartY;
+                    const absDx = Math.abs(dx);
+                    const absDy = Math.abs(dy);
+                    if (Math.max(absDx, absDy) > 30) {
+                        if (absDx > absDy) {
+                            this.move(dx > 0 ? 'right' : 'left');
+                        } else {
+                            this.move(dy > 0 ? 'down' : 'up');
+                        }
+                    }
+                    touchStartX = null;
+                    touchStartY = null;
+                });
+            }
+        }
+        const game = new Game2048();
+    </script>
+</body>
+</html>
